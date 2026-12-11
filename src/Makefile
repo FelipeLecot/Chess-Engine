@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -O3 -Wall -Wextra -Wno-unused-parameter -std=c11
+CFLAGS = -O3 -Wall -Wextra -Wno-unused-parameter -std=c11 -pthread
 SOURCES = uci.c bitboards.c evaluatemove.c evaluation.c san.c tt.c zobrist.c search.c board.c fen.c utils.c movegen.c magics.c
 TEST_SOURCES = test.c bitboards.c evaluation.c san.c zobrist.c board.c fen.c utils.c movegen.c magics.c ../libs/unity/unity.c
 TARGET = chessengine

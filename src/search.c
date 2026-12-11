@@ -19,6 +19,8 @@ int search(Board board, int depth, SearchContext* ctx) {
 
     int eval = 0;
     for (int d = 1; d <= depth; d++) {
+        if (ctx->stop)
+            break;
         ctx->maxDepth = d;
         eval = alphabeta(board, d, MIN_EVAL, MAX_EVAL, ctx);
         if (ctx->onDepthComplete)
@@ -28,6 +30,9 @@ int search(Board board, int depth, SearchContext* ctx) {
 }
 
 static int alphabeta(Board board, int depth, int alpha, int beta, SearchContext* ctx) {
+    if (ctx->stop)
+        return 0;
+
     ctx->nodesSearched++;
     int origAlpha = alpha;
 
@@ -91,12 +96,13 @@ static int alphabeta(Board board, int depth, int alpha, int beta, SearchContext*
 
             alpha = max(alpha, childEval);
 
-            if (alpha >= beta)
+            if (alpha >= beta || ctx->stop)
                 break;
         }
     }
 
-    addTTEntry(board, eval, best_move, depth, beta, origAlpha);
+    if (!ctx->stop)
+        addTTEntry(board, eval, best_move, depth, beta, origAlpha);
 
     return eval;
 }

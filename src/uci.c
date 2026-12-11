@@ -3,6 +3,7 @@
 #include <string.h>
 #include <time.h>
 #include <ctype.h>
+#include <pthread.h>
 #include "board.h"
 #include "fen.h"
 #include "search.h"
@@ -14,6 +15,7 @@
 
 void parsePosition(char *command, Board *board);
 void parseGo(char *command, Board board);
+void stopSearch(void);
 void printEngineInfo(void);
 
 char *AUTHOR = "Felipe Lecot";
@@ -55,17 +57,26 @@ int main(void) {
             continue;
         }
 
-        else if (strncmp(input, "position", 8) == 0)
+        else if (strncmp(input, "position", 8) == 0) {
+            stopSearch();
             parsePosition(input, &board);
+        }
 
-        else if (strncmp(input, "ucinewgame", 10) == 0)
+        else if (strncmp(input, "ucinewgame", 10) == 0) {
+            stopSearch();
             parsePosition("position startpos", &board);
+        }
 
         else if (strncmp(input, "go", 2) == 0)
             parseGo(input, board);
 
-        else if (strncmp(input, "quit", 4) == 0)
+        else if (strncmp(input, "stop", 4) == 0)
+            stopSearch();
+
+        else if (strncmp(input, "quit", 4) == 0) {
+            stopSearch();
             break;
+        }
 
         else if (strncmp(input, "uci", 3) == 0)
             printEngineInfo();
@@ -110,6 +121,47 @@ static void onDepthComplete(int depth, int eval, int nodes) {
     printf("info depth %d score cp %d nodes %d time %.0f\n", depth, eval, nodes, ms);
 }
 
+typedef struct {
+    Board board;
+    int depth;
+    SearchContext ctx;
+} GoJob;
+
+static GoJob go_job;
+static pthread_t search_thread;
+static int search_running = 0;
+
+static void *runSearch(void *arg) {
+    GoJob *job = (GoJob *)arg;
+    int eval = search(job->board, job->depth, &job->ctx);
+    double time_spent = (double)(clock() - go_start) * 1000 / CLOCKS_PER_SEC;
+
+    printf("info depth %d score cp %d nodes %d time %.0f\n",
+           job->ctx.maxDepth, eval, job->ctx.nodesSearched, time_spent);
+
+    char san[8];
+    memset(san, 0, sizeof(san));
+    if (job->ctx.bestMove.fromSquare == 0 && job->ctx.bestMove.toSquare == 0) {
+        Move moves[256];
+        Board copy = job->board;
+        if (legalMoves(&copy, moves) > 0)
+            moveToSan(moves[0], san);
+    } else {
+        moveToSan(job->ctx.bestMove, san);
+    }
+    printf("bestmove %s\n", san);
+    fflush(stdout);
+    return NULL;
+}
+
+void stopSearch(void) {
+    if (!search_running)
+        return;
+    go_job.ctx.stop = 1;
+    pthread_join(search_thread, NULL);
+    search_running = 0;
+}
+
 void parseGo(char *command, Board board) {
     int depth = DEFAULT_DEPTH;
 
@@ -122,19 +174,28 @@ void parseGo(char *command, Board board) {
         if (parsedDepth > 0 && parsedDepth <= MAX_DEPTH) {
             depth = parsedDepth;
         }
+    } else if (strstr(command, "infinite") != NULL) {
+        depth = MAX_DEPTH;
     }
 
-    SearchContext ctx = { .onDepthComplete = onDepthComplete };
+    Move legal[256];
+    if (legalMoves(&board, legal) == 0) {
+        printf("bestmove 0000\n");
+        return;
+    }
+
+    stopSearch();
+
+    memset(&go_job, 0, sizeof(go_job));
+    go_job.board = board;
+    go_job.depth = depth;
+    go_job.ctx.onDepthComplete = onDepthComplete;
     go_start = clock();
-    int eval = search(board, depth, &ctx);
-    double time_spent = (double)(clock() - go_start) * 1000 / CLOCKS_PER_SEC;
 
-    printf("info depth %d score cp %d nodes %d time %.0f\n", depth, eval, ctx.nodesSearched, time_spent);
-
-    char san[6];
-    memset(san, 0, sizeof(san));
-    moveToSan(ctx.bestMove, san);
-    printf("bestmove %s\n", san);
+    if (pthread_create(&search_thread, NULL, runSearch, &go_job) == 0)
+        search_running = 1;
+    else
+        runSearch(&go_job);
 }
 
 void printEngineInfo(void) {
