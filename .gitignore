@@ -9,6 +9,7 @@
 *.app
 chess
 chess_engine
+/src/chessengine
 engine
 
 # Debug files
