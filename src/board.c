@@ -69,7 +69,7 @@ int result(const Board board, const Move legal[], int length) {
     if (hasNoLegalMoves) {
         /* Check if king is under attack */
         int kingSquare = board.turn ? board.whiteKingSq : board.blackKingSq;
-        Bitboard kingUnderAttack = SQUARE_BITBOARDS[kingSquare] & board.attacks;
+        bool kingUnderAttack = isSquareAttacked(board, kingSquare);
         
         if (kingUnderAttack) {
             /* Checkmate - side to move loses */

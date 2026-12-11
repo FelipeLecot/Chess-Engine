@@ -5,16 +5,16 @@ Bitboard randomBitboard();
 
 // https://www.chessprogramming.org/Zobrist_Hashing
 
-Bitboard WHITE_MOVE;
-Bitboard ENPASSANT[64];
-Bitboard CASTLE[16];
+Bitboard WHITE_TO_MOVE;
+Bitboard EN_PASSANT[64];
+Bitboard CASTLING[16];
 Bitboard PIECES[12][64];
 
 Bitboard hash(const Board board) {
     Bitboard hash = 0LL;
 
     // Castling rights
-    hash ^= CASTLE[board.castling];
+    hash ^= CASTLING[board.castling];
 
     // Pieces
     for (int i = 0; i < 12; i++) {
@@ -29,12 +29,12 @@ Bitboard hash(const Board board) {
 
     // En passant
     if (board.epSquare != -1) {
-        hash ^= ENPASSANT[board.epSquare];
+        hash ^= EN_PASSANT[board.epSquare];
     }
 
     // Side to move
     if (board.turn) {
-        hash ^= WHITE_MOVE;
+        hash ^= WHITE_TO_MOVE;
     }
 
     return hash;
@@ -42,9 +42,9 @@ Bitboard hash(const Board board) {
 
 void initZobrist() {
     for (int i = 0; i < 12; i++) for (int j = 0; j < 64;j++) PIECES[i][j] = randomBitboard();
-    for (int i = 0; i < 64; i++) ENPASSANT[i] = randomBitboard();
-    for (int i = 0; i < 16; i++) CASTLE[i] = randomBitboard();
-    WHITE_MOVE = randomBitboard();
+    for (int i = 0; i < 64; i++) EN_PASSANT[i] = randomBitboard();
+    for (int i = 0; i < 16; i++) CASTLING[i] = randomBitboard();
+    WHITE_TO_MOVE = randomBitboard();
 }
 
 Bitboard randomBitboard(void) {
